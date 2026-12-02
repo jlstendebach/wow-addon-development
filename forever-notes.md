@@ -125,6 +125,27 @@ changes it can be checked. (Equipment Manager Plus was built this way.)
   professions the game lists (`GetProfessions`), which is empty for a
   moment after login.
 
+## Tooltips and menus
+
+- **Tooltips draw themselves again without calling your hook.** Forever's
+  tooltips are built by `TooltipDataHandler`: `GameTooltip:SetX(...)`
+  fetches the data and draws it, and the tooltip later redraws itself
+  (`TOOLTIP_DATA_UPDATE`) from that data without calling `SetX` again, so
+  lines added from a `hooksecurefunc` on `SetX` can vanish. Add lines with
+  `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.<Type>, fn)`,
+  which runs on every build. What a tooltip shows is in
+  `tooltip:GetPrimaryTooltipInfo()` (`getterName`, `getterArgs`), which is
+  surer than the data's `id`. (Equipment Manager Plus, read in the game's
+  code; not yet seen in game.)
+- **Adding to the game's own menus**: a menu built with
+  `MenuUtil.CreateContextMenu` and tagged (`rootDescription:SetTag`) can be
+  extended with `Menu.ModifyMenu(tag, fn)`, called as `fn(owner,
+  rootDescription, contextData)` after the game's own items. If a menu with
+  that tag was already built, `fn` also runs at once on it. The callback
+  isn't told which row of a list opened the menu unless the game passes it:
+  find it another way (the row whose button is under the mouse). (Equipment
+  Manager Plus, read in the game's code; not yet seen in game.)
+
 ## Frames and the interface
 
 - **A secure frame protects its parents**: in combat the game blocks

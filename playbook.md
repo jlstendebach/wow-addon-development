@@ -182,7 +182,8 @@ bisect` over the step commits if something broke.
   5.1) loads the `.toc`'s files in order into `tests/wowstub.lua`, a
   minimal fake of the game, then drives events, clicks and the clock.
   The template's stub has frames, font strings, events, timers, the
-  tooltip, items and the common globals; grow it as the addon uses more,
+  tooltip, items, menus (dropdowns, context menus and `Menu.ModifyMenu`)
+  and the common globals; grow it as the addon uses more,
   copying pieces from Vendor Profit's when it already has them.
   `pip install lupa`, `python tests/test.py`; every check prints PASS or
   FAIL, then the count.
@@ -290,3 +291,9 @@ What made this go well (the template's `CLAUDE.md` has it):
    each, and ask once before starting.
 4. Take tooling from `template/` (run `new-addon.py` into a scratch folder
    with the addon's names and copy what's missing), not from another addon.
+   In the bridge's shell, a scratch folder outside the connected ones
+   (`$HOME/scratch-<name>`) works; then compare file by file (`cmp`, `diff`):
+   identical files need nothing, and a difference is either the template's
+   newer version or the addon's own, decided one at a time. The stub and
+   `test.py` are merged, not replaced: the template's harness and rule
+   checks, with the addon's own pieces and tests added after them.
