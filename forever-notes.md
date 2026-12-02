@@ -1,0 +1,138 @@
+# WoW: Forever notes
+
+What the game does that you wouldn't expect, learned the hard way. Each
+note says what happens, what to do about it, and where it was found (the
+addon's `docs/decisions.md` has the full story). Forever is a modern client
+(Interface 16001, the retail APIs: `C_TradeSkillUI`, `ProfessionsFrame`,
+`C_AuctionHouse`, `C_Item`, `C_Spell`) running Classic-era content, so
+retail documentation is usually right about APIs and wrong about content.
+
+Add a note whenever something surprises you, and say whether it was seen
+in game or is only likely.
+
+## Read the game's own code first
+
+Forever's interface code is published at github.com/Gethe/wow-ui-source,
+branch `forever` (a build per commit, `1.60.1 (71139)`). Forever's own
+versions of shared files sit in `Camelot\` folders (a `.toc`'s `[Game]\`
+means `Camelot\` there); the rest come from `Mainline\` and `Shared\`. A
+sparse, blob-less clone of just the folders needed takes seconds. Before
+hooking or extending the game's UI, read how it really works (which
+functions, which lists, which events, which menu tags) rather than guessing
+from retail, and list what the addon relies on, with the build, in its
+`docs/architecture.md` ("The game's code we rely on"), so a patch that
+changes it can be checked. (Equipment Manager Plus was built this way.)
+
+## Loading, login and saved data
+
+- **Saved variables are written on logout and `/reload` only.** An edit to
+  a save file made while the character is logged in is overwritten when the
+  game writes it. Edit a save only with WoW closed, after copying it to a
+  backup beside it. (Vendor Profit, seen.)
+- **Added or removed addon files need a restart**: the game reads the
+  `.toc`'s file list at startup, not on `/reload`. (Seen.)
+- **Gold reads 0 around loading screens**: just after login for a few
+  seconds, and while logging out or reloading. Retry a 0 at login (every
+  second, for up to 30 seconds) before believing it, and record nothing
+  between `PLAYER_LEAVING_WORLD` and the next `PLAYER_ENTERING_WORLD`.
+  (Vendor Profit's gold log, seen: the first version saved a 0 at every
+  `/reload`.)
+- **Bag counts can read empty across a loading screen** (into or out of a
+  battleground or instance). Don't believe them from `PLAYER_LEAVING_WORLD`
+  until a grace period (10 seconds) after `PLAYER_ENTERING_WORLD`, then run
+  what was skipped. (Vendor Profit's Post Queue was emptied by a
+  battleground; likely cause, not confirmed.)
+- **The realm name can be empty for the first moments after login**
+  (`GetRealmName` returns ""). Ask again each second; only then fall back
+  to what was saved before. (Vendor Profit, seen once.)
+- **The second name value is a surname, not a realm.** `UnitName("player")`
+  and `UnitFullName("player")` return the name and then the character's
+  surname ("Josten", "Blackwolf"). The realm comes from `GetRealmName`
+  only. (Vendor Profit, seen: it logged a character twice under its
+  surname.)
+
+## Items
+
+- **Item info arrives late.** `C_Item.GetItemInfo` returns nil for an item
+  the client hasn't cached. Ask once per item
+  (`Item:CreateFromItemID(id):ContinueOnItemLoad`) and redraw once per
+  batch when they arrive, not once per item. (Seen.)
+- **`C_Item.GetItemCount(id)` is bags only**; `(id, true, false, true)`
+  adds the bank and reagent bank, as of the last bank visit. Mail isn't
+  counted.
+- **A tooltip icon**: use `C_Item.GetItemInfoInstant` for an item's icon;
+  some `Interface\Icons\` paths draw nothing on Forever
+  (`INV_Misc_Coin_01` didn't). (Seen.)
+
+## Mail
+
+- **Record what arrived, not what was asked for.** A take can be requested
+  twice and paid out once, or noted for an attachment slot that was already
+  emptied. Note what a request should bring; record it when the gold
+  (`PLAYER_MONEY`) or items (`BAG_UPDATE_DELAYED`) actually come. Share
+  arriving items out among the waiting requests oldest first, as many as
+  each lacks, so each item counts once; drop what isn't confirmed after
+  about 10 seconds. (Vendor Profit: one sale was recorded twice, and 2 of
+  38 returned items weren't queued, until it did this.)
+- **Auctions of one item that come back together come in one mail**, a
+  stack or an item to each attachment slot (38 Transformers as 20 and 18),
+  and the game's Open All takes them slot by slot
+  (`TakeInboxItem(index, slot)`); `AutoLootMailItem` takes them all. Read
+  the slot being taken. (Seen.)
+- **An auction that came back has no invoice.** Tell it by its subject,
+  matched from the game's own text (`AUCTION_EXPIRED_MAIL_SUBJECT`,
+  `AUCTION_REMOVED_MAIL_SUBJECT`, both "%s" patterns). (Seen.)
+
+## The auction house
+
+- **Price quotes and purchases only work from a hardware click.**
+  `C_AuctionHouse.StartCommoditiesPurchase`, `ConfirmCommoditiesPurchase`
+  and `PlaceBid` called from a timer or a retry are ignored or blocked
+  ("Interface action failed because of an AddOn"). Never move them out of
+  the click. (Seen, and moving them made things worse.)
+- **The game is briefly busy after a request** and silently drops what's
+  sent then: wait for `C_AuctionHouse.IsThrottledMessageSystemReady()`,
+  and watch `AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED` to resend. (Seen.)
+- **An auction can only be bought from the latest item search**, anyone's
+  (the game's own window and other addons search too). Hook
+  `SendSearchQuery` to know the latest, and search again first when it
+  isn't yours. (Seen: every buy said "not found" until this.)
+- **Look prices up in batches**: `C_AuctionHouse.SearchForItemKeys` takes
+  100 items a request (the browse results are one shared slot: another
+  addon's search replaces yours, so resend once). Much faster than a search
+  per item. (Seen.)
+- **Owned auctions are only known at the auction house**
+  (`C_AuctionHouse.QueryOwnedAuctions`); keep a count from the last visit.
+
+## Professions and crafting
+
+- **Recipe details come only for the profession window that's open.** Save
+  each profession's recipes when its window opens (and whenever its list
+  changes), per character. Linked, guild and NPC windows aren't the
+  player's. (Seen.)
+- **A recipe's `numAvailable` isn't reliable on Forever**: count materials
+  yourself from the bags and reagent bank. (TradeSkillMaster does the same.)
+- **Crafting several at once** (`C_TradeSkillUI.CraftRecipe(id, count)`)
+  only works if the button was pressed (mouse down) in an earlier frame
+  than the click; otherwise it crafts one. (Seen; TradeSkillMaster works
+  around it the same way.)
+- **Opening a profession needs a secure button** casting its spell, and
+  only out of combat. Keep it out of the addon's own window (see the
+  playbook's "No secure frames").
+- **A recipe's ID is its spell's**: `C_Spell.GetSpellInfo(recipeID).castTime`
+  is its cast time in milliseconds (0 when the game gives none).
+- **Professions the player dropped keep their saved recipes**; check the
+  professions the game lists (`GetProfessions`), which is empty for a
+  moment after login.
+
+## Frames and the interface
+
+- **A secure frame protects its parents**: in combat the game blocks
+  showing, hiding or moving them. Use a separate overlay instead.
+- **`HideUIPanel` does nothing in combat** for protected panels.
+- **The game blames whichever addon touched things last** for a blocked
+  action, not always the one at fault. Reporting `ADDON_ACTION_BLOCKED`
+  once per action helps find the real one.
+- **Text width**: measure with `GetUnboundedStringWidth` (fall back to
+  `GetStringWidth`); unconfirmed whether a hidden font string measures the
+  same as a shown one.
