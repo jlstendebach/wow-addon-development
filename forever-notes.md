@@ -161,7 +161,14 @@ changes it can be checked. (Equipment Manager Plus was built this way.)
   warcraft.wiki.gg), while `GetBattlefieldStatus(index)` is `"confirm"`.
   Not the window's length: note the time left when the status goes from
   `"queued"` to `"confirm"`. Not in the game's generated API docs.
-  (BgQueueTimer; not yet seen in game.)
+  (BgQueueTimer; seen in game counting down a real invite.)
+- **The game's battleground timer look** is `StartTimerBar`
+  (`Blizzard_FrameXML/Timer.xml`): a 195 by 13 red
+  `TargetingFrame\UI-StatusBar`, black at 50% behind, the
+  `CastingBar\UI-CastingBar-Border` around it, 155 below the top of the
+  screen (`TimerTracker`, 24 more for each). Build from those parts rather
+  than inheriting the template: its scripts expect the game's timer data.
+  (BgQueueTimer, from the code.)
 - **Leave the ready window's Enter button alone.** `PVPReadyDialog`'s Enter
   calls `AcceptBattlefieldPort` from its click; add frames to the window
   as children, but write nothing onto it that the click reads, or it may
