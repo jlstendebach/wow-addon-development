@@ -178,3 +178,33 @@ changes it can be checked. (Equipment Manager Plus was built this way.)
 - **Text width**: measure with `GetUnboundedStringWidth` (fall back to
   `GetStringWidth`); unconfirmed whether a hidden font string measures the
   same as a shown one.
+
+## Secure handlers and state drivers
+
+- **A frame handle only works in combat while its frame is protected.** A
+  snippet's frame refs (`SetFrameRef`, `GetFrameRef`) are handles, made
+  once, the first time a frame is referenced. A handle to a frame that
+  isn't explicitly protected (a plain frame that's only protected because
+  of secure frames under it, like `CompactRaidFrameContainer`) works out of
+  combat, but in combat only while the frame is protected at that moment;
+  otherwise every method on it (`IsVisible`, `GetRect`, `SetPoint`) raises
+  "Invalid frame handle" (`RestrictedFrames.lua`,
+  `GetPossiblyForbiddenHandleFrame`). The raid container has nothing secure
+  under it until the session's first raid makes group frames, so solo or
+  in a party its handle fails in combat. Only touch such a handle when you
+  know something secure is under it (first check the secure children
+  themselves), or reference an explicitly protected frame instead. (Edit
+  Mode Plus: about 2,400 errors in one evening; cause read in the game's
+  code and reproduced in tests; the trigger being combat outside a raid is
+  likely, not confirmed.)
+- **A state driver repeats a snippet's error five times a second.**
+  `RegisterStateDriver(frame, "visibility", ...)` re-sets `statehidden`
+  every 0.2 seconds, and each set runs `_onattributechanged`. Restricted
+  code has no `pcall`, so a snippet that fails fails every tick, and that
+  many errors makes WoW offer to disable all addons. Guard it: set an
+  attribute when the snippet starts and clear it at the end; if it's still
+  set when the snippet next runs, the last run died, so set a "failed"
+  attribute and return from then on, and let unrestricted code notice it
+  out of combat. Restricted code can't read or set attributes starting
+  with `_`. (Edit Mode Plus, 2026-12-03; the guard is tested in the stub,
+  not yet seen in game.)
