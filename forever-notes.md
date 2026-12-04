@@ -23,6 +23,14 @@ from retail, and list what the addon relies on, with the build, in its
 `docs/architecture.md` ("The game's code we rely on"), so a patch that
 changes it can be checked. (Equipment Manager Plus was built this way.)
 
+- **Most `Mainline\` files load on Forever.** A Blizzard `.toc` line marked
+  `[AllowLoadGameType mainline]` takes in Forever (game type `camelot`)
+  unless it's also marked `[ExcludeLoadGameType camelot]`, so retail's
+  windows are often the ones Forever shows (the battleground ready window
+  is retail's `PVPReadyDialog`, `Blizzard_LFGUtil/Mainline/PVPHelper`).
+  (BgQueueTimer, read in the game's code; the window in Josh's screenshot
+  matches it.)
+
 ## Loading, login and saved data
 
 - **Saved variables are written on logout and `/reload` only.** An edit to
@@ -145,6 +153,19 @@ changes it can be checked. (Equipment Manager Plus was built this way.)
   isn't told which row of a list opened the menu unless the game passes it:
   find it another way (the row whose button is under the mouse). (Equipment
   Manager Plus, read in the game's code; not yet seen in game.)
+
+## Battlegrounds
+
+- **An invite's time left is all the game gives**:
+  `GetBattlefieldPortExpiration(index)`, in seconds (whole seconds, per
+  warcraft.wiki.gg), while `GetBattlefieldStatus(index)` is `"confirm"`.
+  Not the window's length: note the time left when the status goes from
+  `"queued"` to `"confirm"`. Not in the game's generated API docs.
+  (BgQueueTimer; not yet seen in game.)
+- **Leave the ready window's Enter button alone.** `PVPReadyDialog`'s Enter
+  calls `AcceptBattlefieldPort` from its click; add frames to the window
+  as children, but write nothing onto it that the click reads, or it may
+  be blocked by taint. (BgQueueTimer, from the code; likely, not seen.)
 
 ## Frames and the interface
 
