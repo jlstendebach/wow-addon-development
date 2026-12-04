@@ -179,6 +179,38 @@ changes it can be checked. (Equipment Manager Plus was built this way.)
   `GetStringWidth`); unconfirmed whether a hidden font string measures the
   same as a shown one.
 
+## Secret values
+
+- **Some event text is secret, and an addon can't touch it at all.** Not
+  read, print, concatenate, `:match`, or even compare with nil: `if text ==
+  nil` raises "attempt to compare local 'text' (a secret string value,
+  while execution tainted by '<addon>')". Storing it in a table and passing
+  it on are fine. The generated API docs
+  (`Blizzard_APIDocumentationGenerated`) say which events and fields: an
+  event marked `SecretInChatMessagingLockdown` (`CHAT_MSG_SYSTEM`, say, and
+  most chat events, 47 of 70 in build 71139; not `CHAT_MSG_LOOT` or
+  `CHAT_MSG_MONEY`) has secret text during a PvP match (battlegrounds), a
+  boss encounter or a Mythic+ run, and anywhere in a dungeon or raid;
+  fields marked `NeverSecret` never are; other `Secret...` flags give
+  other rules (the `UNIT_SPELLCAST_*` events only for units other than the
+  player and pet). Check every event you register against those flags.
+- **Ask before touching:** `canaccessvalue(value)` is true when your code
+  may use the value (the game's own chat code checks it before running an
+  addon's chat filter; `issecretvalue(value)` is the plainer test). Put it
+  in one helper, called first in every handler that reads event text, and
+  before `tostring` in any debug trace: `if not CanRead(text) or text ==
+  nil then return end` (the order matters). Wrap the call in `pcall` and
+  treat a refusal as "can't read"; a client with neither function has no
+  secrets. Don't rely on a secret line for anything important: find a
+  non-secret event that says the same.
+- **Tests:** the stub can't make `==` on a value error, so give it a
+  stand-in whose metatable errors on everything else (`__index`,
+  `__tostring`, `__concat`, `__len`, `__lt`), make the stub's
+  `canaccessvalue` and `issecretvalue` recognise it, and fire handlers with
+  it inside `pcall`. Check the test fails against the old code. (Vendor
+  Profit: 349 errors from `CHAT_MSG_SYSTEM` in one evening,
+  2026-12-03; seen in game, fix not yet seen there.)
+
 ## Secure handlers and state drivers
 
 - **A frame handle only works in combat while its frame is protected.** A
