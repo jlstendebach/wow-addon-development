@@ -182,6 +182,12 @@ changes it can be checked. (Equipment Manager Plus was built this way.)
 - **The game blames whichever addon touched things last** for a blocked
   action, not always the one at fault. Reporting `ADDON_ACTION_BLOCKED`
   once per action helps find the real one.
+- **`SetCheckedTexture` takes no blend mode**, unlike `SetHighlightTexture`
+  (a second argument is silently ignored; the generated API docs list only
+  `asset`). For an additive glow (`Interface\Buttons\CheckButtonHilight`),
+  set it on the texture: `tab:GetCheckedTexture():SetBlendMode("ADD")`, or
+  its dark background covers the button's icon (Vendor Profit's side tabs:
+  the selected one went black; fix not yet seen in game).
 - **Text width**: measure with `GetUnboundedStringWidth` (fall back to
   `GetStringWidth`); unconfirmed whether a hidden font string measures the
   same as a shown one.
